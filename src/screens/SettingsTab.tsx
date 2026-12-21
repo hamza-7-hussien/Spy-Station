@@ -6,6 +6,7 @@ import { sound } from '../audio';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { LanguageSelectorBar } from '../components/LanguageSelectorModal';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { isValidUploadedImage } from '../utils/safeUrl';
 import {
   Settings,
   Upload,
@@ -112,7 +113,8 @@ export const SettingsTab: React.FC<Props> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!isValidUploadedImage(file)) {
+      e.target.value = '';
       return onToast(t.errPhotoUpload, 'danger');
     }
 
@@ -219,7 +221,7 @@ export const SettingsTab: React.FC<Props> = ({
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
                   onChange={handleFileUpload}
                   disabled={uploading}
                   className="hidden"

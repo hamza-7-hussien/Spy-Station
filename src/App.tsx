@@ -50,6 +50,7 @@ import {
   publicRoomsCache,
   userProfileCache
 } from './utils/cache';
+import { sanitizeImageUrl } from './utils/safeUrl';
 import { CinematicEjectionOverlay } from './components/CinematicEjectionOverlay';
 import {
   generateUniqueBotName,
@@ -1731,7 +1732,11 @@ export default function App() {
     });
 
     if (joinRes.error || !joinRes.data?.ok) {
-      showToast(t.toastStationNotFound, 'danger');
+      if (joinRes.data?.reason === 'approval_required') {
+        showToast(t.joinRequestPending, 'normal');
+      } else {
+        showToast(t.toastStationNotFound, 'danger');
+      }
       leaveRoom();
       return;
     }
@@ -1820,13 +1825,15 @@ export default function App() {
     if (!currentUser) return;
     const nowIso = new Date().toISOString();
 
+    const safeImage = sanitizeImageUrl(payload.image, '');
+
     if (payload.id) {
       await supabase
         .from('custom_categories')
         .update({
           name: payload.name,
           icon: payload.icon || '🎯',
-          image_url: payload.image || '',
+          image_url: safeImage,
           words: payload.words,
           is_published: payload.isPublished,
           updated_at: nowIso
@@ -1839,7 +1846,7 @@ export default function App() {
         creator_name: profileNameRef.current || getUserMeta(currentUser).name,
         name: payload.name,
         icon: payload.icon || '🎯',
-        image_url: payload.image || '',
+        image_url: safeImage,
         words: payload.words,
         is_published: payload.isPublished,
         play_count: 0
@@ -2311,11 +2318,12 @@ export default function App() {
             onLeaveRoom={leaveRoom}
             onMakeHost={uid => {
               const targetPlayer = roomData?.players?.[uid];
-              if (isBotPlayer(targetPlayer, uid)) return;
+              if (!currentRoomCode || isBotPlayer(targetPlayer, uid)) return;
               supabase
-                .from('rooms')
-                .update({ host_uid: uid, host_name: targetPlayer?.name || 'Commander' })
-                .eq('code', currentRoomCode)
+                .rpc('transfer_room_host', {
+                  p_room_code: currentRoomCode,
+                  p_new_host_uid: uid
+                })
                 .then(() => {}, () => {});
             }}
             onKickPlayer={uid => {
@@ -2550,19 +2558,20 @@ export default function App() {
             userName={profileName}
             userAvatar={profileAvatar}
             onUpdateProfile={async (newName, newAvatar) => {
+              const safeAvatar = sanitizeImageUrl(newAvatar, '');
               setProfileName(newName);
-              setProfileAvatar(newAvatar);
+              setProfileAvatar(safeAvatar);
 
               const isWebUrl =
-                typeof newAvatar === 'string' &&
-                (newAvatar.startsWith('http://') || newAvatar.startsWith('https://'));
+                typeof safeAvatar === 'string' &&
+                (safeAvatar.startsWith('http://') || safeAvatar.startsWith('https://'));
 
               await Promise.all([
                 supabase
                   .from('profiles')
                   .update({
                     name: newName,
-                    avatar: newAvatar,
+                    avatar: safeAvatar,
                     updated_at: new Date().toISOString()
                   })
                   .eq('uid', currentUser.id),
@@ -2570,21 +2579,21 @@ export default function App() {
                   data: {
                     full_name: newName,
                     name: newName,
-                    ...(isWebUrl ? { avatar_url: newAvatar } : {})
+                    ...(isWebUrl ? { avatar_url: safeAvatar } : {})
                   }
                 })
               ]).catch(() => {});
 
               userProfileCache.set(currentUser.id, {
                 name: newName,
-                avatar: newAvatar,
+                avatar: safeAvatar,
                 friendCode: myFriendCode
               });
 
               if (currentRoomCode) {
                 supabase
                   .from('room_players')
-                  .update({ name: newName, avatar: newAvatar })
+                  .update({ name: newName, avatar: safeAvatar })
                   .eq('room_code', currentRoomCode)
                   .eq('uid', currentUser.id)
                   .then(() => {}, () => {});

@@ -301,6 +301,8 @@ public class MainActivity extends BridgeActivity {
 
         WebSettings settings = webView.getSettings();
         settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setSupportMultipleWindows(true);
         final String cleanUa = buildCleanChromeUserAgent(settings.getUserAgentString());
@@ -322,7 +324,20 @@ public class MainActivity extends BridgeActivity {
                 if (origChrome != null) {
                     origChrome.onPermissionRequest(request);
                 } else {
-                    runOnUiThread(() -> request.grant(request.getResources()));
+                    runOnUiThread(() -> {
+                        boolean wantsAudio = false;
+                        for (String r : request.getResources()) {
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                                wantsAudio = true;
+                                break;
+                            }
+                        }
+                        if (wantsAudio) {
+                            request.grant(new String[]{ PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                        } else {
+                            request.deny();
+                        }
+                    });
                 }
             }
 
@@ -423,6 +438,8 @@ public class MainActivity extends BridgeActivity {
                 WebSettings pSettings = popupWebView.getSettings();
                 pSettings.setJavaScriptEnabled(true);
                 pSettings.setDomStorageEnabled(true);
+                pSettings.setAllowFileAccess(false);
+                pSettings.setAllowContentAccess(false);
                 pSettings.setJavaScriptCanOpenWindowsAutomatically(true);
                 pSettings.setSupportMultipleWindows(true);
                 if (cleanUa != null) {
@@ -437,7 +454,9 @@ public class MainActivity extends BridgeActivity {
                 popupWebView.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView wv, WebResourceRequest req) {
-                        return false;
+                        Uri u = req != null ? req.getUrl() : null;
+                        String scheme = u != null && u.getScheme() != null ? u.getScheme().toLowerCase() : "";
+                        return !"https".equals(scheme);
                     }
                 });
 

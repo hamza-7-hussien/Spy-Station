@@ -5,6 +5,7 @@ import { compressImageToWebP } from '../wordVisuals';
 import { CategoriesListSkeleton } from '../components/Skeletons';
 import { sound } from '../audio';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { isValidUploadedImage, sanitizeImageUrl } from '../utils/safeUrl';
 import {
   Layers,
   Plus,
@@ -101,7 +102,8 @@ export const CategoriesTab: React.FC<Props> = ({
 
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !file.type.startsWith('image/')) {
+    if (!isValidUploadedImage(file)) {
+      e.target.value = '';
       return onToast(t.errPhotoUpload, 'danger');
     }
     setUploadingCover(true);
@@ -177,11 +179,12 @@ export const CategoriesTab: React.FC<Props> = ({
 
     setSaving(true);
     try {
+      const safeCover = sanitizeImageUrl(catImage, '');
       await onSaveCategory({
         id: editingId,
         name: cleanName,
         icon: catIcon,
-        image: catImage || undefined,
+        image: safeCover || undefined,
         words: finalWords,
         isPublished
       });
@@ -489,7 +492,7 @@ export const CategoriesTab: React.FC<Props> = ({
                     <span>{uploadingCover ? t.uploadingPhoto : t.uploadCategoryImage}</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
                       onChange={handleCoverUpload}
                       disabled={uploadingCover}
                       className="hidden"

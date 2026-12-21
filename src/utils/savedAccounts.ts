@@ -1,3 +1,5 @@
+import { sanitizeImageUrl } from './safeUrl';
+
 export interface SavedAccountProfile {
   uid: string;
   email: string;
@@ -20,6 +22,13 @@ export function getSavedAccounts(): SavedAccountProfile[] {
         (item): item is SavedAccountProfile =>
           Boolean(item && typeof item.uid === 'string' && typeof item.email === 'string' && item.email.trim())
       )
+      .map(item => ({
+        ...item,
+        avatar: sanitizeImageUrl(
+          item.avatar,
+          `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(item.name || item.uid)}`
+        )
+      }))
       .sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0))
       .slice(0, 4);
   } catch {
@@ -39,9 +48,10 @@ export function saveAccountProfile(profile: Omit<SavedAccountProfile, 'lastUsedA
         uid: profile.uid,
         email,
         name: profile.name || email.split('@')[0],
-        avatar:
-          profile.avatar ||
-          `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(profile.name || profile.uid)}`,
+        avatar: sanitizeImageUrl(
+          profile.avatar,
+          `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(profile.name || profile.uid)}`
+        ),
         provider: profile.provider,
         lastUsedAt: Date.now()
       },

@@ -52,11 +52,19 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Ignore Supabase realtime websockets/API requests and chrome extensions
+  // Only handle same-origin HTTP(S) static assets; skip version.json and Supabase endpoints
+  const hostname = url.hostname.toLowerCase();
+  const isSupabaseHost =
+    hostname === 'supabase.co' ||
+    hostname.endsWith('.supabase.co') ||
+    hostname === 'supabase.in' ||
+    hostname.endsWith('.supabase.in');
+
   if (
-    url.protocol.startsWith('chrome-extension') ||
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('supabase.in')
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.origin !== self.location.origin ||
+    url.pathname.endsWith('/version.json') ||
+    isSupabaseHost
   ) {
     return;
   }
